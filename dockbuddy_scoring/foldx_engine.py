@@ -480,8 +480,9 @@ def foldx_ddg(
                     f"FoldX 5.1 BuildModel 给出 {', '.join(norms)} 的 ΔΔG ≈ "
                     f"{mean_ddg:+.3f} kcal/mol"
                     + (f" (±{std_ddg:.3f}, n={len(valid)})" if len(valid) > 1 else "")
-                    + f" (WT {mean_wt:.2f}, MUT {mean_mut:.2f}); "
-                    f"此为稳定性代理, 须经实验 ΔΔG 标定且不得直接推活性。"
+                    + (f" (WT {mean_wt:.2f}, MUT {mean_mut:.2f})"
+                       if mean_wt is not None and mean_mut is not None else "")
+                    + "; 此为稳定性代理, 须经实验 ΔΔG 标定且不得直接推活性。"
                 ),
                 "banned_phrases": [
                     "活性提升", "活性增强", "活性增高", "活性上升",
