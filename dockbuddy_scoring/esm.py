@@ -86,16 +86,24 @@ def esm1v_single_score(model, alphabet, seq: str, site: int,
 
     纯函数(除 torch 取 logits 外), 便于用假模型做单测。site 为 1-based 残基号。
     """
+    # 2026-12-04 严重 bug 修复: fair-esm 2.0.0 的 alphabet.encode() 返回**纯残基**
+    # token(无 BOS/EOS), 实测 encode("ACDEFGHIKLM")=[5,23,...] 长度=11, t[0]=='A'。
+    # 原代码用 tokens[site] (site 1-based) → 实际 mask 了 site+1 位, 全表偏移一位且
+    # site=len(seq) 越界崩溃。旧实现的所有 esm1v/esm2 打分结论因此不可靠。
+    # 正确: 1-based site → 0-based 索引 i = site-1。
     tokens = alphabet.encode(seq)
-    if site < 1 or site >= len(tokens) - 1:      # 越界(BOS/EOS 之外)
+    i = site - 1
+    if i < 0 or i >= len(tokens):
         raise ValueError(f"位点 {site} 超出序列范围 (长 {len(seq)})")
+    assert tokens[i] == alphabet.get_idx(wt_aa), (
+        f"位点 {site} 残基不符: 序列为 {alphabet.get_idx(tokens[i])}, 声明 wt={wt_aa}")
     masked = tokens.copy()
-    masked[site] = alphabet.mask_idx
+    masked[i] = alphabet.mask_idx
     import torch
     device = next(model.parameters()).device      # 输入须与模型同设备(GPU 真跑才暴露)
     with torch.no_grad():
         logits = model(torch.tensor([masked], device=device))["logits"]   # [1, L, vocab]
-    row = [float(x) for x in logits[0, site]]
+    row = [float(x) for x in logits[0, i]]
     return logit_diff(row, alphabet.get_idx(wt_aa), alphabet.get_idx(mut_aa))
 
 
